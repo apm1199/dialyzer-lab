@@ -37,7 +37,7 @@ function chart(target,series,points,{xLabel='Qd · mL/min',yLabel='Clearance · 
  svg.append(el('text',{x:l,y:13},yLabel));svg.append(el('text',{x:(l+w-r)/2,y:h-6,'text-anchor':'middle'},xLabel));
  $(target).classList.remove('placeholder');$(target).replaceChildren(svg);
 }
-function safe(fn){return(...args)=>{try{$('status').hidden=true;return fn(...args);}catch(e){last=null;$('bloodComparison').hidden=true;$('transportDapp').value='';$('transportRadd').value='';for(const id of ['k','ff','exchangeEfficiency','koa','removal','cb','cd','kbulk','transportKoa','transportNtu','transportEffectiveness','transportExtraction','transportRatio','transportPe','transportGross','transportBack','transportNet'])$(id).textContent='—';$('comparisonResult').textContent='A valid prediction is required.';$('transportPeChart').replaceChildren(document.createTextNode('A valid prediction is required.'));$('staticChart').replaceChildren(document.createTextNode('A valid hydraulic input and geometry are required.'));$('manufacturerKoaResult').textContent='A valid prediction is required.';$('status').textContent=e.message;$('status').hidden=false;}};}
+function safe(fn){return(...args)=>{try{$('status').hidden=true;return fn(...args);}catch(e){last=null;tableRows('sherwoodStudyRows',[]);set('sherwoodStudyStatus','A valid filter and operating point are required.');$('bloodComparison').hidden=true;$('transportDapp').value='';$('transportRadd').value='';for(const id of ['k','ff','exchangeEfficiency','koa','removal','cb','cd','kbulk','transportKoa','transportNtu','transportEffectiveness','transportExtraction','transportRatio','transportPe','transportGross','transportBack','transportNet'])$(id).textContent='—';$('comparisonResult').textContent='A valid prediction is required.';$('transportPeChart').replaceChildren(document.createTextNode('A valid prediction is required.'));$('staticChart').replaceChildren(document.createTextNode('A valid hydraulic input and geometry are required.'));$('manufacturerKoaResult').textContent='A valid prediction is required.';$('status').textContent=e.message;$('status').hidden=false;}};}
 function set(id,value){$(id).textContent=value;}
 function tableRows(id,rows){$(id).replaceChildren(...rows.map(values=>{const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);});return tr;}));}
 function updateGeometryEvidence(p){const g=C.geometryProfile(D,$('filterPreset').value==='custom'?geometryOrigin:$('filterPreset').value,p);$('geometryEvidence').replaceChildren(...g.rows.map(r=>{const line=document.createElement('p');line.textContent=`${r.label}: ${r.value===null?'not supplied':f(r.value,r.key==='fiberCount'?0:3)+' '+r.unit} · ${r.state}`;if(r.source?.url){const a=document.createElement('a');a.href=r.source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' · '+r.source.label+' · '+r.source.location;line.append(a);}else if(r.source){line.append(' · '+r.source.label+' · '+r.source.location);}return line;}));set('geometryWarning',g.missingActive?'The active fibre length is not supplied. Enter a value supported by the source; the total module length is only an upper bound.':g.warning+(g.moduleDiameterAssumed?' The internal module diameter is a project assumption unless supplied by the user.':' The source-reported internal module diameter is used as an equivalent bore.'));return g;}
@@ -54,7 +54,7 @@ function updateControls(){$('detailedInputs').hidden=mode!=='research'&&$('filte
  const advancedChanged=Object.keys(D.defaults).some(key=>!primaryKeys.includes(key)&&$('design_'+key)&&($('design_'+key).tagName==='SELECT'?$('design_'+key).value:Number($('design_'+key).value))!==advancedBaseline[key]);
  $('overrideNotice').hidden=mode==='research'||!advancedChanged;set('overrideNotice','Detailed settings differ from the loaded preset and remain active. Open Research mode to inspect or reset them.');
 }
-function setMode(next){mode=next;$('detailedInputs').hidden=mode!=='research'&&$('filterPreset').value!=='custom';$('researchPanel').hidden=mode!=='research';$('referenceChecksTab').hidden=mode!=='research';for(const name of ['standard','research']){const b=$(name+'Mode');b.classList.toggle('active',mode===name);b.setAttribute('aria-pressed',String(mode===name));}set('modeHint',mode==='standard'?'Select a filter and set the inlet and dialysate flows. Open Research mode to inspect or edit geometry and transport properties.':'The same model, with detailed membrane, module, fluid, film-transfer and numerical parameters exposed.');if(mode==='standard'&&!$('data').hidden)showTab('steady');updateControls();}
+function setMode(next){mode=next;$('detailedInputs').hidden=mode!=='research'&&$('filterPreset').value!=='custom';$('researchPanel').hidden=mode!=='research';$('referenceChecksTab').hidden=mode!=='research';for(const name of ['standard','research']){const b=$(name+'Mode');b.classList.toggle('active',mode===name);b.setAttribute('aria-pressed',String(mode===name));}set('modeHint',mode==='standard'?'Select a filter and set the inlet and dialysate flows. Open Research mode to inspect or edit geometry and transport properties.':'The same model, with detailed membrane, module, fluid, film-transfer and numerical parameters exposed.');if(mode==='standard'&&!$('data').hidden)showTab('steady');updateControls();refreshSherwoodStudy();}
 function showTab(name){document.querySelectorAll('.tab').forEach(e=>e.hidden=e.id!==name);document.querySelectorAll('[data-tab]').forEach(e=>{e.classList.toggle('active',e.dataset.tab===name);if(e.dataset.tab===name)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');});if(name==='data')updateReference();}
 function syncFlow(){const q=Number($('qd').value),max=Math.max(1000,Number.isFinite(q)?q:0);$('qdRange').max=max;$('qdRange').value=q;set('minQ','0');set('maxQ',f(max));}
 function updateKoaComparison(){if(!last)return null;if(last.netUF>0){set('manufacturerKoaResult','Manufacturer K₀A comparison requires zero net UF.');return null;}const readFlow=id=>$(id).value.trim()===''?NaN:Number($(id).value);const comparison=T.compareKoa(last,$('manufacturerKoa').value,{qb:readFlow('manufacturerKoaQb'),qd:readFlow('manufacturerKoaQd'),qf:readFlow('manufacturerKoaQf'),medium:$('manufacturerKoaMedium').value},$('fluid').value);set('manufacturerKoaResult',!comparison?'Enter a manufacturer K₀A to compare matched test conditions.':comparison.matched?`Predicted K₀A ${f(comparison.predicted_mLmin)} versus manufacturer ${f(comparison.observed_mLmin)} mL/min · difference ${f(comparison.differencePct)}%. No fitting to this value.`:comparison.reason);return comparison;}
@@ -79,7 +79,41 @@ function updateBloodComparison(p){
   return [point.qd,f(point.k,0)+' ± '+f(point.sd,1),estimate];
  }));
 }
+function updateSherwoodStudy(p,fluid,qd){
+ if(mode!=='research'||!$('sherwoodStudy').open)return;
+ tableRows('sherwoodStudyRows',[]);
+ const sides=['Feed','Dialysate'];
+ const isProfile=side=>$('study'+side+'Mode').value==='profile';
+ for(const side of sides){
+  $('study'+side+'Value').closest('label').hidden=isProfile(side);
+  $('study'+side+'Profile').closest('label').hidden=!isProfile(side);
+ }
+ $('sherwoodProfileHelp').hidden=!sides.some(isProfile);
+ try{
+  const read=side=>{
+   if(!isProfile(side))return $('study'+side+'Value').valueAsNumber;
+   return $('study'+side+'Profile').value.trim().split(/\r?\n/).filter(line=>line.trim()).map(line=>{
+    const pair=line.split(',').map(value=>value.trim());
+    if(pair.length!==2||pair.some(value=>!value))throw Error('Use two comma-separated numbers on each profile line.');
+    return pair.map(Number);
+   });
+  };
+  const result=D.compareSherwood(p,fluid,qd,{feed:read('Feed'),dialysate:read('Dialysate')});
+  const {baseline,zero,fit,deviationPct,reason}=result;
+  const row=(name,point,deviation)=>[name,f(point.clearance,4),f(deviation,3)+'%',point.resistance.toExponential(6),point.dapp.toExponential(6)];
+  tableRows('sherwoodStudyRows',[
+   row('Equivalent-fibre baseline',baseline,0),
+   row('Selected Sherwood · zero added resistance',zero,deviationPct),
+   fit?row('Selected Sherwood · matched clearance',fit,100*(fit.clearance/baseline.clearance-1)):
+    ['Selected Sherwood · matched clearance','—','—','—','—']
+  ]);
+  const agreement=Math.abs(deviationPct)<10?'within ±10% of the baseline':'outside ±10% of the baseline';
+  set('sherwoodStudyStatus',`Qb = ${f(p.feedFlow_mLmin)} mL/min · Qd = ${f(qd)} mL/min · ${fluid} · zero net UF. With zero added resistance the clearance is ${agreement}. `+
+   (reason||'The matched resistance is identified at these operating conditions. Agreement with the baseline is a model comparison.'));
+ }catch(e){set('sherwoodStudyStatus',e.message);}
+}
 function updateStatic(){updateControls();syncSelectedFilterStyles();const p=readDesign(),qd=Number($('qd').value),cin=Number($('cin').value),fluid=$('fluid').value;syncFlow();const geometry=D.geometry(p);updateFiberDisplay(p,geometry);const result=predictDesign(p,fluid,qd,cin);last=result;updateTransportMetrics(result);updateBloodComparison(p);
+ updateSherwoodStudy(p,fluid,qd);
  set('k',f(result.kWater));set('ff',result.filtrationFractionPct===null?'N/A':f(result.filtrationFractionPct));set('kbulk',f(result.kBulk));set('koa',f(result.koa,1)+' mL/min');set('removal',f(result.removal_mgmin)+' mg/min');set('cb',f(result.cBulkOut,4)+' kg/m³');set('cd',result.cDialysateOut===null?'N/A · no effluent':f(result.cDialysateOut,4)+' kg/m³');set('qw',f(result.qw)+' mL/min');set('sourceTag',usesBundleCalibration()?'PHYLTHER HF 17SD · CFD RESISTANCE':'HEMATICA · IN-VITRO CVVHD');
  const regime=result.qd===0&&result.netUF===0?'Zero-flow limit':usesBundleCalibration()?(result.qd===500&&[200,300,400].includes(result.qb)&&[0,10].includes(result.netUF)?'CFD resistance anchor':result.qd!==500||result.qb<200||result.qb>400||result.netUF>10?'Resistance transferred outside CFD anchor conditions':'Resistance interpolated between CFD anchors'):(result.extrapolated?'Extrapolated beyond the Hematica flow range':fluid==='blood'&&result.qd<41.67||fluid==='water'&&result.qd<17.5?'Low-flow continuation below first clearance datum':'Within the Hematica reference flow range');
  set('predictionNotice',regime+'. '+(isReference(p)&&!usesBundleCalibration()?'Hematica reference reconstruction.':'Reference-normalised transfer to the selected geometry.'));
@@ -212,6 +246,14 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()
 document.querySelectorAll('[data-method]').forEach(b=>b.addEventListener('click',safe(()=>{document.querySelectorAll('.methodPage').forEach(e=>e.hidden=e.id!==b.dataset.method);document.querySelectorAll('[data-method]').forEach(e=>{e.classList.toggle('active',e===b);e.setAttribute('aria-pressed',String(e===b));});if(b.dataset.method==='methodValidation')updateValidation();})));
 for(const id of ['manufacturerKoa','manufacturerKoaQb','manufacturerKoaQd','manufacturerKoaQf','manufacturerKoaMedium'])$(id).addEventListener('input',safe(updateKoaComparison));
 $('standardMode').addEventListener('click',()=>setMode('standard'));$('researchMode').addEventListener('click',()=>setMode('research'));
+function refreshSherwoodStudy(){
+ if(mode!=='research'||!$('sherwoodStudy').open)return;
+ try{updateSherwoodStudy(readDesign(),$('fluid').value,$('qd').valueAsNumber);}
+ catch(e){tableRows('sherwoodStudyRows',[]);set('sherwoodStudyStatus',e.message);}
+}
+$('sherwoodStudy').addEventListener('toggle',refreshSherwoodStudy);
+for(const side of ['Feed','Dialysate'])for(const field of ['Mode','Value','Profile'])
+ $('study'+side+field).addEventListener('input',refreshSherwoodStudy);
 document.querySelectorAll('[data-property]').forEach(e=>e.addEventListener('input',safe(()=>{if(e.dataset.property!=='feedFlow_mLmin'){$('filterPreset').value='custom';set('presetNotes','Modified preset / custom membrane. Previously loaded assumptions remain active.');}updateStatic();})));
 $('fluid').addEventListener('change',safe(updateStatic));$('qd').addEventListener('input',safe(updateStatic));$('qdRange').addEventListener('input',safe(()=>{$('qd').value=$('qdRange').value;updateStatic();}));$('cin').addEventListener('input',safe(updateStatic));
 document.querySelectorAll('[data-flow]').forEach(b=>b.addEventListener('click',safe(()=>{$('qd').value=b.dataset.flow;updateStatic();})));
@@ -222,7 +264,7 @@ $('chartMetric').addEventListener('change',safe(updateStatic));$('filterPreset')
 $('validationFilter').addEventListener('change',safe(()=>{validationKey=null;updateValidation();}));
 $('resetResearch').addEventListener('click',safe(()=>{const defaults=C.find(geometryOrigin)?C.properties(D,geometryOrigin):D.designDefaults;document.querySelectorAll('[data-property]').forEach(e=>{if(!primaryKeys.includes(e.dataset.property))e.value=e.type==='number'&&!Number.isFinite(defaults[e.dataset.property])?'':defaults[e.dataset.property];});updateStatic();}));
 $('resetDesign').addEventListener('click',safe(()=>{document.querySelectorAll('[data-property]').forEach(e=>e.value=D.designDefaults[e.dataset.property]);$('useFiberCount').checked=false;$('filterPreset').value='reference';geometryOrigin='reference';activeHydraulicProfileId=null;updatePresetMaterial('reference');set('presetNotes','Design settings restored · assumed module internal diameter 40 mm.');updateStatic();}));
-$('export').addEventListener('click',safe(()=>{updateStatic();download('dialyzer-result.json',JSON.stringify({version:'0.11.12',created:new Date().toISOString(),scope:'Urea · pristine membrane · steady state',calibration:$('transportModel').value,netUF_mLmin:last.netUF,developmentData:'Hematica · in-vitro CVVHD experiments',filterPreset:$('filterPreset').value,properties:readDesign(),geometryProvenance:C.geometryProfile(D,geometryOrigin,readDesign()),hydraulicProvenance:C.hydraulicProfile(D,geometryOrigin,readDesign(),activeHydraulicProfileId),result:last,transportMetrics:T.fromResult(last),manufacturerKoaComparison:updateKoaComparison(),filterComparison:lastComparison?{filterId:lastComparison.filterId,properties:lastComparison.properties,result:lastComparison.result}:null},null,2));}));
+$('export').addEventListener('click',safe(()=>{updateStatic();download('dialyzer-result.json',JSON.stringify({version:'0.11.13',created:new Date().toISOString(),scope:'Urea · pristine membrane · steady state',calibration:$('transportModel').value,netUF_mLmin:last.netUF,developmentData:'Hematica · in-vitro CVVHD experiments',filterPreset:$('filterPreset').value,properties:readDesign(),geometryProvenance:C.geometryProfile(D,geometryOrigin,readDesign()),hydraulicProvenance:C.hydraulicProfile(D,geometryOrigin,readDesign(),activeHydraulicProfileId),result:last,transportMetrics:T.fromResult(last),manufacturerKoaComparison:updateKoaComparison(),filterComparison:lastComparison?{filterId:lastComparison.filterId,properties:lastComparison.properties,result:lastComparison.result}:null},null,2));}));
 $('applyWaterProfile').addEventListener('click',safe(()=>{const p={...D.designDefaults};document.querySelectorAll('[data-property]').forEach(e=>p[e.dataset.property]=e.tagName==='SELECT'?e.value:e.value===''?NaN:Number(e.value));const next=C.applyWaterProfile(D,p,$('waterProfile').value,$('waterProfileBasis').value);for(const key of ['Lp','hydraulicMode','hydraulicBasis','darcy_m2'])$('design_'+key).value=next[key];activeHydraulicProfileId=$('waterProfile').value;$('filterPreset').value='custom';set('presetNotes','Research water-measurement profile applied. Review model/geometry/temperature compatibility in Hydraulic input details.');updateStatic();}));
 document.querySelectorAll('[data-property]').forEach(e=>e.value=D.designDefaults[e.dataset.property]);initCatalog();setMode('standard');safe(applyPreset)();
 
