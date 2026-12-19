@@ -89,6 +89,60 @@ for(const spec of [
    geometryVersionMatch:'unresolved'}
  });
 }
+const omniMembraneSource='https://vimda.moh.gov.vn/documents/10182/74264599/3.%20Brochure%20OMNIset%20%20Plus_%20EN%20%28final%29_signed_1759398927292.pdf';
+for(const filter of C.filters.filter(f=>/^b-braun-omniset-(?:(?:pro-)?(?:0-8|1-2|1-6)-m|plus-1-6-m)$/.test(f.id))){
+ filter.material='Polyethersulfone (PES)';
+ filter.notes.push('B. Braun OMNIset / Pro / Plus brochure identifies a high-flux polyethersulfone membrane.');
+ filter.materialSource={label:'B. Braun OMNIset / Pro / Plus brochure',url:omniMembraneSource};
+}
+const smartfluxBrochure='https://www.medica-spa.com/storage/app/media/Brochure/SmartFlux%20EN.pdf';
+const smartfluxPediatric='https://uk.medica-spa.com/storage/app/media/prodotti/DIALISI%20-%20DIALIZZATORI%20PEDIATRICI/M27199_REV05_PEDIATRIC%20FILTERS.pdf';
+for(const family of [
+ {series:'LFP',material:'PUREMA LX (PES)',wall:35,page:2,
+  models:[[110,179,228,254],[120,180,220,268],[140,180,245,283],[160,192,238,283],[180,191,246,295],[200,197,270,319],[220,198,273,329]]},
+ {series:'HFP',material:'PUREMA H (PES)',wall:30,page:3,
+  models:[[120,190,256,297],[130,194,262,301],[150,196,272,321],[170,197,277,331],[190,197,277,337],[210,198,285,344],[230,198,294,348],[270,199,295,351]]},
+ {series:'LFP',material:'PUREMA LX (PES)',wall:35,page:4,zeroUf:[75,151],models:[[30,95],[60,134]]},
+ {series:'HFP',material:'PUREMA H (PES)',wall:30,page:4,zeroUf:[84,168],models:[[30,84],[60,160]]}
+]){
+ const source={label:'Medica SmartFlux English brochure',url:smartfluxBrochure,location:'p. '+family.page};
+ for(const [index,[size,...urea]] of family.models.entries()){
+  const pediatric=family.page===4;
+  const model=family.series+(pediatric?'-0'+size/10:size);
+  const properties={area_m2:size/100,diameter_um:200,thickness_um:family.wall};
+  const adultBloodStudy=model==='HFP120';
+  const bloodGeometry={label:'Martins Costa et al. (2024)',url:'https://doi.org/10.1016/j.memsci.2024.122575',location:'Table 2'};
+  if(adultBloodStudy)properties.length_mm=248;
+  if(adultBloodStudy)C.reportedCounts.push({
+   name:'Medica SmartFlux HFP120',count:7200,source:'Martins Costa et al. (2024), Table 2',
+   scope:'Reported for the tested module. The preset uses nominal area and derives an equivalent count.'
+  });
+  const benchmarks=pediatric?[]:urea.map((k,i)=>({qb:200+i*100,qd:500,qf:10,k,lower:k*.9,upper:k*1.1,uncertaintyKind:'manufacturer-tolerance'}));
+  const protocol={clearanceTestFluid:'unspecified',evidence:[{file:source.label,page:family.page}]};
+  if(family.zeroUf){
+   const k=family.zeroUf[index];
+   benchmarks.push({qb:200,qd:500,qf:0,k,lower:k*.95,upper:k*1.05,uncertaintyKind:'manufacturer-tolerance'});
+   protocol.verifiedClearanceSource={medium:'Unspecified in brochure; simulated as water by project convention',label:'Medica Pediatric Filters Rev. 05',url:smartfluxPediatric,page:2,qf:0};
+  }
+  C.filters.push({
+   id:'medica-smartflux-'+model.toLowerCase(),name:'SmartFlux '+model,manufacturer:'Medica',
+   material:family.material,category:'chronic-hd',properties,
+   source:{file:source.label,page:family.page,url:source.url},
+   geometryFieldSources:{area_m2:source,diameter_um:source,thickness_um:source,...(adultBloodStudy?{length_mm:bloodGeometry}:{})},
+   notes:[
+    adultBloodStudy?'The adult experimental module used a 248 mm active fibre length (Martins Costa et al., Table 2). The solver uses the nominal inner area to derive an equivalent count. The study also reports 7200 fibres, which would give about 1.122 m² with its stated dimensions. The housing bore remains an assumption.':'Enter a documented active fibre length in Research mode. The brochure does not specify active length, fibre count or internal housing diameter.',
+    'The general brochure reports urea clearance at Qd = 500 mL/min and Quf = 10 mL/min. The test fluid is not specified in the table.',
+    ...(pediatric?['The pediatric brochure provides a separate zero-UF comparison at Qb = 200 and Qd = 500 mL/min, with a stated ±5% tolerance.']:[])
+   ],
+   benchmarks,protocol,
+   ...(adultBloodStudy?{bloodComparison:{
+    source:bloodGeometry,configuration:'Inside-out',qb:150,
+    condition:'Blood experiments targeting near-zero mean TMP (approximately zero net filtration). Clearance is referenced to the inlet blood concentration.',
+    points:[{qd:30,k:35,sd:7.4},{qd:50,k:59,sd:5.3}]
+   }}:{})
+  });
+ }
+}
 for(const r of corrections)if(r.values.fiberCount&&!C.reportedCounts.some(x=>x.name===C.find(r.id).name))C.reportedCounts.push({name:C.find(r.id).name,count:r.values.fiberCount,source:r.source.label+' · '+r.source.location,scope:'Model-specific reported count; area calculated from count and dimensions may differ from nominal area.'});
 const api={...C,geometryCorrections:corrections};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DialyzerCatalog=api;
 })(typeof window!=='undefined'?window:globalThis);
