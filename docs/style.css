@@ -325,3 +325,30 @@ code { overflow-wrap: anywhere; font-size: 11px; }
   .hematicaSymbol { width: 44px; height: 56px; }
   .hematicaSymbol img, .collaboratorLogo .hematicaSymbol img, .validationCredit .hematicaSymbol img { height: 56px; }
 }
+
+/* Expanded brand names at the top; marks only after scrolling. */
+header { min-height: 120px; }
+header .labWordmark { display: block; width: 300px; height: auto; }
+header .labMonogram, header .collaboratorLogo > .hematicaSymbol { display: none; }
+header .collaboratorLogo > .hematicaWordmark { display: flex; }
+header .hematicaWordmark img { width: 150px; height: auto; }
+header.compactBrand .labWordmark, header.compactBrand .collaboratorLogo > .hematicaWordmark { display: none; }
+header.compactBrand .labMonogram { display: block; width: 86px; height: 86px; }
+header.compactBrand .collaboratorLogo > .hematicaSymbol { display: block; width: 48px; height: 60px; }
+header.compactBrand .hematicaSymbol img { height: 60px; }
+@media (max-width:760px) {
+ header { min-height: 94px; flex-wrap: wrap; gap: 8px; }
+ header .brandLockup { gap: 12px; }
+ header .collaboratorLogo { padding-left: 12px; }
+ header .labWordmark { width: clamp(136px,35vw,200px); }
+ header .hematicaWordmark img { width: clamp(80px,20vw,105px); }
+ header .accessActions { margin-left: auto; }
+ header.compactBrand .labMonogram { width: 70px; height: 70px; }
+ header.compactBrand .collaboratorLogo > .hematicaSymbol { width: 39px; height: 49px; }
+ header.compactBrand .hematicaSymbol img { height: 49px; }
+}
+
+.pressureResults .pressureSI { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
+@media (max-width:420px) {
+ .pressureResults .pressureSI { grid-column: 1 / -1; }
+}
