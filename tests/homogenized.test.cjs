@@ -28,7 +28,7 @@ test('the original count-based calibration stays within 0.35 mL/min of HF1000 ma
  const id='baxter-prismaflex-hf1000';
  for(const b of C.comparable(C.find(id))){
   const r=H.resistance(b.qb,b.qd,0);
-  const p={...C.properties(D,id,b.qb),fiberCount:C.find(id).properties.fiberCount};
+  const p={...C.properties(D,id,b.qb),fiberCount:C.find(id).properties.fiberCount,axialScaleBlood:1,axialScaleDialysate:1};
   p.Lp=35/D.geometry(p).area;
   const result=D.predict(p,'water',b.qd,.885,{resistance:r});
   assert.ok(Math.abs(result.kWater-b.k)<.35);

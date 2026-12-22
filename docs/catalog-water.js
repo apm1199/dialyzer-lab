@@ -39,7 +39,7 @@ function defaultHydraulicSource(id){
  if(/^b-braun-xevonta-hi-\d+$/.test(id)&&/\bamembris\b/i.test(C.find(id)?.material??''))return xevontaHiDefault;
  return profiles.find(profile=>profile.preset&&profile.filterIds.includes(id))||null;
 }
-function properties(D,id,qb){
+function uncorrectedProperties(D,id,qb){
  const p=C.properties(D,id,qb);
  if(id==='reference')return p;
  const source=defaultHydraulicSource(id);
@@ -47,8 +47,28 @@ function properties(D,id,qb){
  const area=p.fiberCount>0?D.geometry(p).area:p.area_m2;
  return {...p,Lp:moduleConductance/area,darcy_m2:0,hydraulicMode:'Lp',hydraulicBasis:'inner-area'};
 }
+const pressureScaleCache=new WeakMap();
+function pressureCalibration(D){
+ let calibration=pressureScaleCache.get(D);
+ if(!calibration){
+  const reference=uncorrectedProperties(D,'bellco-phylther-hf-17-sd',300);
+  const scales=D.identifyHydraulicScales(reference,500,2715.852,4227.946);
+  calibration={...scales,filterId:'bellco-phylther-hf-17-sd',qb:300,qd:500,length_mm:241,
+   shellDiameter_mm:reference.shellDiameter_mm,area_m2:reference.area_m2,
+   targetBlood_Pa:2715.852,targetDialysate_Pa:4227.946,fluid:'water',netUF:0,
+   source:'Project-supplied homogenized CFD; active fibres only; headers excluded'};
+  pressureScaleCache.set(D,calibration);
+ }
+ return calibration;
+}
+function properties(D,id,qb){
+ const p=uncorrectedProperties(D,id,qb);
+ if(id==='reference')return p;
+ const scale=pressureCalibration(D);
+ return {...p,axialScaleBlood:scale.blood,axialScaleDialysate:scale.dialysate};
+}
 function applyWaterProfile(D,p,profileId,basis){const s=profiles.find(s=>s.id===profileId);if(!s)throw Error('Select a water-measurement profile.');if(s.basis===null&&!['inner-area','planar'].includes(basis))throw Error('The source does not state the area basis. Select an explicit Research interpretation.');const out={...p,Lp:s.lp,hydraulicBasis:s.basis||basis},k=darcyFromSource(s);if(k!==null){out.hydraulicMode='darcy';out.darcy_m2=k;}else{out.hydraulicMode='Lp';out.darcy_m2=0;}return out;}
 function hydraulicProfile(D,id,p,profileId){const s=profiles.find(s=>s.id===profileId)||defaultHydraulicSource(id),legacy=id==='reference',active=p.hydraulicMode==='darcy'?p.darcy_m2:p.Lp,available=Number.isFinite(active)&&active>=0;const enteredModuleConductance=p.hydraulicMode==='Lp'&&p.hydraulicBasis==='inner-area'?p.Lp*(p.fiberCount>0?D.geometry(p).area:p.area_m2):null;const shared=!legacy&&!s&&Number.isFinite(enteredModuleConductance)&&Math.abs(enteredModuleConductance-moduleConductance)<1e-8;let state=legacy?'historical-reference':s?(s.evidenceKind||'water-literature'):shared?'shared-module-assumption':'user-input';if(!available)state='missing-water-input';return {filterId:id,state,available,enteredModuleConductance,inputMode:p.hydraulicMode,hydraulicBasis:p.hydraulicBasis,enteredLp:p.Lp,enteredDarcy:p.darcy_m2,source:s||null,sourceValueMatches:s?(p.hydraulicMode==='Lp'?(s.basis===null||p.hydraulicBasis===s.basis)&&Math.abs(p.Lp/s.lp-1)<1e-10:darcyFromSource(s)!==null&&Math.abs(p.darcy_m2/darcyFromSource(s)-1)<1e-10):false,bloodKufUsed:legacy?'historical-reference-only':false,referenceNote:legacy?'The historical normalisation retains Lp32 as an implemented calibration assumption. It is not an independently verified pristine-water measurement and is not copied into commercial presets.':null,scope:s?s.scope:shared?'Shared assumed module conductance: 35 mL/(h·mmHg), divided by model inner area. This is a scenario input, not a measured value for this filter.':available?'User-specified hydraulic input; verify its measurement conditions.':'No verified automatic water-hydraulic input. Enter a measured water permeance or equivalent Darcy permeability; blood KUF/A is not used.'};}
 function assumptions(f){return [...new Set([...C.assumptions(f).filter(k=>k!=='Lp'&&k!=='darcy_m2'),...(f.id!=='reference'&&!defaultHydraulicSource(f.id)?['sharedModuleConductance']:[])])];}
-const api={...C,properties,assumptions,hydraulicProfile,waterProfiles:profiles,sourceFor,darcyFromSource,applyWaterProfile};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DialyzerCatalog=api;
+const api={...C,properties,pressureCalibration,assumptions,hydraulicProfile,waterProfiles:profiles,sourceFor,darcyFromSource,applyWaterProfile};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DialyzerCatalog=api;
 })(typeof window!=='undefined'?window:globalThis);

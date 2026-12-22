@@ -253,3 +253,55 @@ code { overflow-wrap: anywhere; font-size: 11px; }
   .accessCard h1 { font-size: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Compact clinical workbench, with a single restricted research panel. */
+.intro { padding-top: 40px; padding-bottom: 24px; }
+.intro h1 { font-size: clamp(38px,4.2vw,58px); margin-bottom: 18px; }
+.intro .lede { font-size: 15px; margin-bottom: 12px; }
+.scope { margin-top: 16px; }
+.filterSummary { margin: 18px 0 8px; padding: 14px; background: var(--mint); border-radius: 7px; font-size: 11px; }
+.filterSummary div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.filterSummary dt { color: var(--muted); }
+.filterSummary dd { margin: 0; text-align: right; font-weight: 600; }
+.sidebarDetails { margin-top: 18px; }
+.controls > details { margin-top: 18px; font-size: 12px; }
+.controls .filterStatusLegend { margin-bottom: 0; }
+.pressureResults { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 22px; }
+.pressureResults > div { background: white; border: 1px solid var(--line); padding: 15px 16px; border-radius: 9px; }
+.pressureResults span, .pressureResults small { display: block; color: var(--muted); font-size: 10px; }
+.pressureResults strong { display: block; font-size: 23px; font-weight: 500; margin: 6px 0; }
+.pressureResults > p { grid-column: 1 / -1; margin: 0; }
+.researchPanel > h3, .researchPanel > section { margin-top: 28px; }
+.researchPanel #detailedInputs { margin-top: 24px; }
+.researchPanel #detailedInputs > details { margin-top: 18px; }
+.researchMetrics { padding: 22px; background: var(--mint); border-radius: 9px; }
+.researchHydraulics { padding: 22px; border: 1px solid var(--line); border-radius: 9px; }
+.researchAccessDialog { width: min(440px,calc(100vw - 32px)); padding: 30px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: 0 20px 70px #123b5a25; }
+.researchAccessDialog::backdrop { background: #123b5a70; backdrop-filter: blur(3px); }
+.researchAccessDialog h2 { margin-bottom: 12px; font-family: Georgia,serif; font-size: 30px; }
+.researchAccessDialog p { font-size: 13px; }
+.dialogActions { display: flex; gap: 12px; margin-top: 22px; }
+.dialogActions .primary, .dialogActions .secondary { width: auto; margin: 0; flex: 1; }
+.equationList article { border-bottom: 1px solid var(--line); padding: 20px 0; }
+.equationList article:first-child { padding-top: 0; }
+.equationList article:last-child { border-bottom: 0; }
+.equationList h4 { margin: 0 0 12px; font-size: 15px; }
+.equationList p { font-size: 12px; margin-bottom: 0; }
+.formula { padding: 16px 18px; background: #f0f5f2; border-radius: 7px; font: 16px/1.9 Georgia,serif; overflow-wrap: anywhere; }
+.equationList details { margin-top: 18px; }
+.equationList details .formula { margin-top: 14px; }
+.assumptionList { padding-left: 20px; font-size: 13px; }
+.assumptionList li { margin-bottom: 12px; }
+.validationSourceDetails { font-size: 12px; margin: 12px 0; }
+@media (max-width:760px) {
+ .pressureResults { gap: 8px; }
+ .pressureResults > div { padding: 12px; }
+ .pressureResults strong { font-size: 18px; }
+ .intro { padding-top: 30px; }
+ .formula { font-size: 14px; padding: 13px; }
+}
+@media (max-width:420px) {
+ .pressureResults { grid-template-columns: 1fr; }
+ .pressureResults > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
+ .pressureResults strong { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+}

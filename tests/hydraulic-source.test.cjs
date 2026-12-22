@@ -5,3 +5,16 @@ test('product-matched water measurements expose unresolved temperature; family-o
 test('literature profiles do not change geometry or manufacturer clearance targets',()=>{const p=C.properties(D,'b-braun-xevonta-hi-18'),out=C.applyWaterProfile(D,p,'xevonta-hi-water-family','inner-area');for(const key of ['length_mm','fiberCount','area_m2','diameter_um','thickness_um','shellDiameter_mm'])assert.equal(out[key],p[key]);});
 test('historical normalisation remains identifiable and is never promoted to a water measurement',()=>{const h=C.hydraulicProfile(D,'reference',D.designDefaults);assert.equal(h.state,'historical-reference');assert.match(h.referenceNote,/not an independently verified/);assert.equal(C.sourceFor('baxter-prismaflex-hf1000'),null);assert.equal(D.defaults.Lp,32);});
 test('changing retained device KUF metadata cannot affect active water inputs',()=>{for(const id of ['b-braun-xevonta-hi-18','baxter-polyflux-210-h']){const f=C.find(id),old=f.derived,before=C.properties(D,id,300);try{f.derived={KUF_mL_h_mmHg:1e12,LpDerivation:'not a water measurement'};assert.deepEqual(C.properties(D,id,300),before);}finally{f.derived=old;}}});
+
+test('project CFD drops identify axial resistance scales and the coupled solve conserves urea',()=>{
+ const s=C.pressureCalibration(D),p=C.properties(D,s.filterId,300),h=D.hydraulics(p,'water',500);
+ assert.ok(Math.abs((h.pb[0]-h.pb.at(-1))/2715.852-1)<1e-9);
+ assert.ok(Math.abs((h.pd.at(-1)-h.pd[0])/4227.946-1)<1e-9);
+ assert.ok(Math.abs(h.net)<1e-15);
+ for(let i=0;i<p.cells;i++)assert.ok(Math.abs(h.tmp[i]-h.jv[i]/h.g.lpCyl)<1e-10);
+ const result=D.predict(p,'water',500);
+ assert.ok(result.hydraulics.massBalanceRelative<1e-8);
+ assert.ok(result.hydraulics.minTMP_mmHg<0&&result.hydraulics.maxTMP_mmHg>0);
+ const custom=D.predict({...p,axialScaleDialysate:1},'water',500);
+ assert.notEqual(result.kWater,custom.kWater);
+});

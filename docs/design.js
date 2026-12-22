@@ -3,7 +3,7 @@
 'use strict';
 const M=typeof module!=='undefined'&&module.exports?require('./model.js'):root.DialyzerModel;
 const F=1e-6/60,MMHG=133.322387415,LP_TO_SI=1e-6/3600/MMHG;
-const defaults={fiberCount:0,shellDiameter_mm:0,totalLength_mm:0,feedFlow_mLmin:100,hydraulicMode:'Lp',hydraulicBasis:'planar',darcy_m2:3.343574515699709e-18,area_m2:M.geometry.area,length_mm:218,diameter_um:2*M.geometry.ri*1e6,thickness_um:(M.geometry.ro-M.geometry.ri)*1e6,packing:.5,porosity:.5205,tortuosity:Math.SQRT2,membraneDiffusivity:1.9e-9,hindrance:1,Lp:32,muPore:.00100299,muWater:.00100299,muBlood:.0035,rheology:'carreau',mu0:.0225,muInf:.0022,carreauTime:.11,carreauN:.392,carreauA:.644,hematocrit:.35,plasmaWater:.93,rbcWater:.72,waterDiffusivity:1.9e-9,bloodDiffusivity:7.4e-10,dialysateDiffusivity:1.9e-9,ShBlood:4.36,ShDialysate:3.66,cells:100};
+const defaults={fiberCount:0,shellDiameter_mm:0,totalLength_mm:0,feedFlow_mLmin:100,hydraulicMode:'Lp',hydraulicBasis:'planar',darcy_m2:3.343574515699709e-18,area_m2:M.geometry.area,length_mm:218,diameter_um:2*M.geometry.ri*1e6,thickness_um:(M.geometry.ro-M.geometry.ri)*1e6,packing:.5,porosity:.5205,tortuosity:Math.SQRT2,membraneDiffusivity:1.9e-9,hindrance:1,Lp:32,muPore:.00100299,muWater:.00100299,muBlood:.0035,rheology:'carreau',mu0:.0225,muInf:.0022,carreauTime:.11,carreauN:.392,carreauA:.644,hematocrit:.35,plasmaWater:.93,rbcWater:.72,waterDiffusivity:1.9e-9,bloodDiffusivity:7.4e-10,dialysateDiffusivity:1.9e-9,ShBlood:4.36,ShDialysate:3.66,axialScaleBlood:1,axialScaleDialysate:1,cells:100};
 // Preserve the original calibration geometry; design exploration assumes a 40 mm module.
 const designDefaults={...defaults,shellDiameter_mm:40};
 function need(v,m){if(!v)throw Error(m);}
@@ -12,7 +12,7 @@ function validate(input){
  if(p.hydraulicMode==='Lp'){need(Number.isFinite(p.Lp),'A measured water Lp is required; blood KUF/A is not used.');if(!Number.isFinite(p.darcy_m2))p.darcy_m2=0;}else{need(Number.isFinite(p.darcy_m2),'A measured or water-derived Darcy permeability is required.');if(!Number.isFinite(p.Lp))p.Lp=0;}
  for(const k of Object.keys(input))need(k in defaults,'Unknown design property: '+k);
  for(const [k,v]of Object.entries(p))if(!['rheology','hydraulicMode','hydraulicBasis'].includes(k))need(Number.isFinite(v),'A finite value is required: '+k);
- for(const k of ['feedFlow_mLmin','area_m2','length_mm','diameter_um','thickness_um','tortuosity','membraneDiffusivity','hindrance','muPore','muWater','muBlood','mu0','muInf','carreauTime','carreauA','waterDiffusivity','bloodDiffusivity','dialysateDiffusivity','ShBlood','ShDialysate'])need(p[k]>0,'A positive value is required: '+k);
+ for(const k of ['feedFlow_mLmin','area_m2','length_mm','diameter_um','thickness_um','tortuosity','membraneDiffusivity','hindrance','muPore','muWater','muBlood','mu0','muInf','carreauTime','carreauA','waterDiffusivity','bloodDiffusivity','dialysateDiffusivity','ShBlood','ShDialysate','axialScaleBlood','axialScaleDialysate'])need(p[k]>0,'A positive value is required: '+k);
  for(const k of ['porosity','packing','plasmaWater','rbcWater','hindrance'])need(p[k]>0&&p[k]<=1,'Fraction outside (0,1]: '+k);
  need(p.packing<1,'Packing must be less than one.');need(p.Lp>=0&&p.darcy_m2>=0,'Hydraulic permeability must not be negative.');need(['Lp','darcy'].includes(p.hydraulicMode),'Unknown hydraulic input mode.');need(p.hematocrit>=0&&p.hematocrit<1,'Haematocrit must be a fraction in [0,1).');need(p.carreauN>0&&p.carreauN<=1,'Carreau n must lie in (0,1].');need(p.mu0>=p.muInf,'Zero-shear viscosity must be at least the high-shear value.');
  need(['planar','inner-area'].includes(p.hydraulicBasis),'Unknown hydraulic permeance basis.');
@@ -34,15 +34,16 @@ function geometry(p){
  return {ri,ro,L,nf,area,rd,shellRadius,packing,lc,lp,k,lpCyl,moduleConductance_mL_h_mmHg:lpCyl*area/LP_TO_SI,dx:L/p.cells,da:area/p.cells,ab:nf*Math.PI*ri**2,ad:nf*Math.PI*(rd*rd-ro*ro)};
 }
 function hydraulics(p,fluid,qd,qb=p.feedFlow_mLmin,uf=0){
+ const scaleBlood=p.axialScaleBlood??1,scaleDialysate=p.axialScaleDialysate??1;
  const g=geometry(p),N=p.cells,B0=qb*F,D0=qd*F,B1=B0-uf*F,fw=fluid==='water'?1:(1-p.hematocrit)*p.plasmaWater+p.hematocrit*p.rbcWater,nw=B0*(1-fw);
  need(B1>nw&&uf>=0,'Net UF must be nonnegative and below the inlet water-carrier flow.');need(uf===0||g.lpCyl>0,'Positive UF requires positive hydraulic permeability.');
  const annulus=g.rd**4-g.ro**4-(g.rd*g.rd-g.ro*g.ro)**2/Math.log(g.rd/g.ro);need(annulus>0,'Degenerate dialysate annulus.');
- const rd=8*p.muWater/(g.nf*Math.PI*annulus),coupling=g.dx*g.dx*(g.area/g.L)*g.lpCyl;
+ const rd=scaleDialysate*8*p.muWater/(g.nf*Math.PI*annulus),coupling=g.dx*g.dx*(g.area/g.L)*g.lpCyl;
  let b=Array(N+1).fill(B0),converged=false;
  b[N]=B1;
  for(let iteration=0;iteration<120;iteration++){
   const lo=Array(N-1).fill(-1),up=Array(N-1).fill(-1),di=[],rhs=[];
-  for(let j=1;j<N;j++){const rb=8*muAt(p,fluid,b[j],g.nf,g.ri)/(g.nf*Math.PI*g.ri**4);di.push(2+coupling*(rb+rd));rhs.push(-coupling*rd*(D0-B1)+(j===1?B0:0)+(j===N-1?B1:0));}
+  for(let j=1;j<N;j++){const rb=scaleBlood*8*muAt(p,fluid,b[j],g.nf,g.ri)/(g.nf*Math.PI*g.ri**4);di.push(2+coupling*(rb+rd));rhs.push(-coupling*rd*(D0-B1)+(j===1?B0:0)+(j===N-1?B1:0));}
   const middle=tri(lo,di,up,rhs),next=[B0,...middle,B1];let delta=0;
   for(let j=1;j<N;j++){const v=.7*next[j]+.3*b[j];delta=Math.max(delta,Math.abs(v-b[j])/B0);b[j]=v;}
   if(delta<1e-11){converged=true;break;}
@@ -51,7 +52,7 @@ function hydraulics(p,fluid,qd,qb=p.feedFlow_mLmin,uf=0){
  const d=b.map(v=>D0+v-B1),bw=b.map(v=>v-nw);need(Math.min(...bw)>0,'This design exhausts the blood-water carrier inside the filter. Reduce hydraulic permeability or change the operating conditions.');
  const q=[],jv=[],fwMid=[],mu=[],pb=Array(N+1).fill(0),pd=Array(N+1).fill(0);let forward=0,back=0;
  for(let i=0;i<N;i++){const v=b[i]-b[i+1];q.push(v);jv.push(v/g.da);fwMid.push(1-nw/((b[i]+b[i+1])/2));mu.push(muAt(p,fluid,(b[i]+b[i+1])/2,g.nf,g.ri));if(v>=0)forward+=v;else back-=v;}
- for(let i=N-1;i>=0;i--)pb[i]=pb[i+1]+8*mu[i]/(g.nf*Math.PI*g.ri**4)*(b[i]+b[i+1])/2*g.dx;
+ for(let i=N-1;i>=0;i--)pb[i]=pb[i+1]+scaleBlood*8*mu[i]/(g.nf*Math.PI*g.ri**4)*(b[i]+b[i+1])/2*g.dx;
  for(let i=0;i<N;i++)pd[i+1]=pd[i]+rd*(d[i]+d[i+1])/2*g.dx;
  const tmp=g.lpCyl?jv.map(v=>v/g.lpCyl):Array(N).fill(0),offset=tmp.reduce((s,v,i)=>s+(pb[i]+pb[i+1])/2-(pd[i]+pd[i+1])/2-v,0)/N;
  pd.forEach((v,i)=>pd[i]=v+offset);
@@ -98,6 +99,19 @@ function solveScalar(p,fluid,flow,rAdd,films){
 }
 const cache=new Map();
 function raw(p,fluid,qd,{uf=0,resistance=transportContinuation(qd).rAdd}={}){const flow=hydraulics(p,fluid,qd,p.feedFlow_mLmin,uf),solute=solveScalar(p,fluid,flow,resistance);return {flow,solute};}
+function identifyHydraulicScales(input,qd,targetBloodPa,targetDialysatePa){
+ need(targetBloodPa>0&&targetDialysatePa>0&&Number.isFinite(targetBloodPa)&&Number.isFinite(targetDialysatePa),'Reference pressure drops must be positive.');
+ const p=validate({...input,axialScaleBlood:1,axialScaleDialysate:1});
+ for(let iteration=0;iteration<60;iteration++){
+  const h=hydraulics(p,'water',qd);
+  const blood=h.pb[0]-h.pb.at(-1),dialysate=h.pd.at(-1)-h.pd[0];
+  if(Math.max(Math.abs(blood/targetBloodPa-1),Math.abs(dialysate/targetDialysatePa-1))<1e-9)
+   return {blood:p.axialScaleBlood,dialysate:p.axialScaleDialysate};
+  p.axialScaleBlood*=targetBloodPa/blood;
+  p.axialScaleDialysate*=targetDialysatePa/dialysate;
+ }
+ throw Error('The reference hydraulic scale identification did not converge.');
+}
 function apparent(k,qw,qd){const cap=Math.min(qw,qd);return M.koaFromK(Math.max(cap*1e-12,Math.min(k,cap*(1-1e-10))),qw,qd);}
 function normalisation(fluid,qd,cells,cBulk){
  const coefficientFlow=Math.min(qd,133.33),reference=M.predict(M.presets[fluid],coefficientFlow,cBulk);
@@ -120,7 +134,7 @@ function predict(input,fluid,qd,cBulk=.885,options={}){
  const koa=reference.koa*tailFactor*ratio;
  const k=M.kFromKoa(koa,qw,effectiveQd),cw=cBulk/fw;
  const h=current.flow,g=h.g;
- return {...reference,netUF:uf,qd,qb:p.feedFlow_mLmin,qw,koa,kWater:k,kBulk:k/fw,cWaterIn:cw,cWaterOut:cw*(qw-k)/(qw-uf),cBulkOut:cw*(qw-k)/(p.feedFlow_mLmin-uf),cDialysateOut:k*cw/effectiveQd,removal_mgmin:k*cw,equivalentFactor:null,dapp:g.lc/current.solute.rm,additionalSoluteResistance_s_m:Number.isFinite(current.solute.rAdd)?current.solute.rAdd:null,design:p,conductanceRatio:ratio,hydraulicDarcy:g.k,moduleConductance_mL_h_mmHg:g.moduleConductance_mL_h_mmHg,materialDiffusivity:current.solute.material,model:'Reference-normalised 1D design model',coefficientFlow_mLmin:coefficientFlow,extrapolated:qd>133.33,continuation:qd>133.33?transportContinuation(qd):null,status:qd>133.33?'Exploratory extrapolation · asymptotic decay of unresolved reference resistance':'Design exploration · unvalidated parameter transfer',filtrationFraction:h.forward/(p.feedFlow_mLmin*F),filtrationFractionPct:100*h.forward/(p.feedFlow_mLmin*F),hydraulics:{forward_mLmin:h.forward/F,back_mLmin:h.back/F,net_mLmin:h.net/F,bloodPressureDrop_mmHg:(h.pb[0]-h.pb.at(-1))/MMHG,dialysatePressureDrop_mmHg:(h.pd.at(-1)-h.pd[0])/MMHG,peakTMP_mmHg:Math.max(...h.tmp.map(Math.abs))/MMHG,axialReversal:h.axialReversal,fibers:g.nf,massBalanceRelative:current.solute.balance,x_m:Array.from({length:p.cells},(_,i)=>(i+.5)*g.dx),Jv_ms:h.jv,PeBarrier:current.solute.barrierPe,barrierPermeability_ms:current.solute.barrierPermeability,rawCb:current.solute.cb,rawCd:current.solute.cd,waterFraction:h.fwMid,bloodPressureFace_Pa:h.pb,dialysatePressureFace_Pa:h.pd},rawReferenceClearance:base?.solute.k??null,rawDesignClearance:current.solute.k};
+ return {...reference,netUF:uf,qd,qb:p.feedFlow_mLmin,qw,koa,kWater:k,kBulk:k/fw,cWaterIn:cw,cWaterOut:cw*(qw-k)/(qw-uf),cBulkOut:cw*(qw-k)/(p.feedFlow_mLmin-uf),cDialysateOut:k*cw/effectiveQd,removal_mgmin:k*cw,equivalentFactor:null,dapp:g.lc/current.solute.rm,additionalSoluteResistance_s_m:Number.isFinite(current.solute.rAdd)?current.solute.rAdd:null,design:p,conductanceRatio:ratio,hydraulicDarcy:g.k,moduleConductance_mL_h_mmHg:g.moduleConductance_mL_h_mmHg,materialDiffusivity:current.solute.material,model:'Reference-normalised 1D design model',coefficientFlow_mLmin:coefficientFlow,extrapolated:qd>133.33,continuation:qd>133.33?transportContinuation(qd):null,status:qd>133.33?'Exploratory extrapolation · asymptotic decay of unresolved reference resistance':'Design exploration · unvalidated parameter transfer',filtrationFraction:h.forward/(p.feedFlow_mLmin*F),filtrationFractionPct:100*h.forward/(p.feedFlow_mLmin*F),hydraulics:{forward_mLmin:h.forward/F,back_mLmin:h.back/F,net_mLmin:h.net/F,bloodPressureDrop_mmHg:(h.pb[0]-h.pb.at(-1))/MMHG,dialysatePressureDrop_mmHg:(h.pd.at(-1)-h.pd[0])/MMHG,minTMP_mmHg:Math.min(...h.tmp)/MMHG,maxTMP_mmHg:Math.max(...h.tmp)/MMHG,meanTMP_mmHg:h.tmp.reduce((sum,v)=>sum+v,0)/h.tmp.length/MMHG,peakTMP_mmHg:Math.max(...h.tmp.map(Math.abs))/MMHG,axialReversal:h.axialReversal,fibers:g.nf,massBalanceRelative:current.solute.balance,x_m:Array.from({length:p.cells},(_,i)=>(i+.5)*g.dx),Jv_ms:h.jv,PeBarrier:current.solute.barrierPe,barrierPermeability_ms:current.solute.barrierPermeability,rawCb:current.solute.cb,rawCd:current.solute.cd,waterFraction:h.fwMid,bloodPressureFace_Pa:h.pb,dialysatePressureFace_Pa:h.pd},rawReferenceClearance:base?.solute.k??null,rawDesignClearance:current.solute.k};
 }
 function sampleSherwood(profile,cells,reverse){
  if(typeof profile==='number'){
@@ -173,7 +187,7 @@ function compareSherwood(input,fluid,qd,{feed,dialysate}){
  return Math.abs(upper.clearance-baseline.clearance)<=tolerance?{...result,fit:upper}:
   {...result,reason:'A matching resistance could not be resolved to the fit tolerance.'};
 }
-const api={defaults,designDefaults,validate,geometry,hydraulics,transportContinuation,raw,predict,compareSherwood};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DialyzerDesign=api;
+const api={defaults,designDefaults,validate,geometry,hydraulics,identifyHydraulicScales,transportContinuation,raw,predict,compareSherwood};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.DialyzerDesign=api;
 })(typeof window!=='undefined'?window:globalThis);
 
 
