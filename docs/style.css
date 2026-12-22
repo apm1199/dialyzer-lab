@@ -352,3 +352,7 @@ header.compactBrand .hematicaSymbol img { height: 60px; }
 @media (max-width:420px) {
  .pressureResults .pressureSI { grid-column: 1 / -1; }
 }
+
+.pressureResults { grid-template-columns: repeat(4,minmax(0,1fr)); }
+@media (max-width:1050px) { .pressureResults { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width:420px) { .pressureResults { grid-template-columns: 1fr; } }
