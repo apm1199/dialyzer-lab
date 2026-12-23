@@ -77,7 +77,7 @@ for(const spec of [
    'Exploratory scenario: zero-UF urea benchmarks are from the 2020 AN69 M'+spec.size+' set. Historical Hospal Multiflow geometry is used; matching product editions remains unresolved.',
    'Nominal membrane area is authoritative. Fibre count is calculated from area, bore and active length. The historical reported count ('+spec.count+') is not imposed because it is inconsistent with that area and the listed dimensions.',
    'Active fibre length '+spec.length+' mm is taken from '+spec.geometry.label+'.',
-   spec.shell?'The 33 mm internal housing diameter is reported for the historical M60 specimen.':'The internal housing diameter is assumed to be 40 mm; verify the actual module.',
+   spec.shell?'The 33 mm internal housing diameter is reported for the historical M60 specimen.':'The internal housing diameter is estimated from 50% packing when unreported; verify the actual module.',
    'Clearance was measured in saline solution at 37°C and zero net UF, with a manufacturer ±10% urea tolerance. Dialysate flow values follow the rounded mL/min entries in the performance table.',
    'Hydraulic input uses project-supplied Lp = 21.33 mL/(h·mmHg·m²) on the model inner-area basis. The primary measurement source and conditions remain to be documented.'
   ],
