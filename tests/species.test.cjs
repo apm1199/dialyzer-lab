@@ -36,7 +36,7 @@ test('HF1400 is not a calibration target; no other-filter observation enters phy
  const value=S.predict(p,'water',133).kWater;
  try{filter.benchmarks=[{qb:200,qd:133,qf:0,k:1}];assert.equal(S.predict(p,'water',133).kWater,value);}finally{filter.benchmarks=before;}
  assert.ok(S.benchmarks(id).every(p=>p.role==='external-device comparison'));
- assert.equal(S.benchmarks('nipro-elisio-17h').length,0);
+ assert.equal(S.benchmarks('nipro-elisio-17h').length,5);
 });
 test('new-solute resistance tails are continuous and concentration only scales removal',()=>{
  for(const id of Object.keys(S.solutes)){
@@ -44,4 +44,29 @@ test('new-solute resistance tails are continuous and concentration only scales r
   const p=reference(id),a=S.predict(p,'water',80,.5,{species:id}),b=S.predict(p,'water',80,1,{species:id});
   assert.equal(a.kWater,b.kWater);assert.equal(b.removal_mgmin,2*a.removal_mgmin);
  }
+});
+
+test('manufacturer species observations preserve protocol, uncertainty provenance and device identity',()=>{
+ const DATA=require('../docs/species-data');
+ for(const d of DATA.datasets)for(const id of d.filterIds){assert.ok(C.find(id),id);for(const species of Object.keys(S.solutes))for(const b of S.observations(id,species)){assert.ok(b.k>0&&b.k<=Math.min(b.qb,b.qd)+b.qf);assert.ok(b.source.url.startsWith('https://'));assert.ok(b.lower<b.k&&b.upper>b.k);}}
+ assert.equal(S.benchmarks('b-braun-xevonta-hi-15','vitamin-b12').find(b=>b.qb===300).k,171);
+ assert.equal(S.benchmarks('b-braun-diacap-pro-19h','vitamin-b12').find(b=>b.qb===400).k,202);
+ assert.equal(S.benchmarks('nipro-elisio-17h','creatinine').find(b=>b.qb===300).k,259);
+ assert.equal(S.benchmarks('fresenius-fx-classix-50','vitamin-b12').length,1);
+ assert.equal(S.benchmarks('baxter-theranova-400','vitamin-b12').length,15);
+ assert.ok(S.benchmarks('baxter-theranova-400').every(b=>b.uncertaintyKind==='manufacturer-tolerance'));
+ assert.ok(S.benchmarks('nipro-elisio-17h').every(b=>b.uncertaintyKind==='assumed-comparison-band'));
+ for(const id of ['nipro-elisio-17hx','medica-smartflux-hfp120']){assert.equal(S.benchmarks(id).length,0);assert.ok(S.observations(id).every(b=>b.qf===10));assert.match(S.dataNote(id),/UF = 10/);}
+});
+test('imported comparison data cannot recalibrate a species prediction',()=>{
+ const DATA=require('../docs/species-data'),d=DATA.datasets.find(d=>d.filterIds.includes('b-braun-xevonta-hi-15'));
+ const p=S.properties(C.properties(D,'b-braun-xevonta-hi-15',300),'vitamin-b12'),before=S.predict(p,'water',500,.885,{species:'vitamin-b12'}).kWater,old=d['vitamin-b12'][0][0];
+ try{d['vitamin-b12'][0][0]=1;assert.equal(S.benchmarks('b-braun-xevonta-hi-15','vitamin-b12')[0].k,1);assert.equal(S.predict(p,'water',500,.885,{species:'vitamin-b12'}).kWater,before);}finally{d['vitamin-b12'][0][0]=old;}
+});
+test('B12 bound is conditional on the fluid-film closure and is transferred rather than fitted on HF1400',()=>{
+ assert.ok(S.resistance(100,'vitamin-b12')>26000);assert.equal(S.resistance(133,'vitamin-b12'),0);
+ const p=reference('vitamin-b12'),maximum=D.raw(p,'water',133,{resistance:0}).solute.k;
+ assert.ok(maximum<63&&maximum>62.7);
+ const higherSh=D.raw({...p,ShDialysate:9.85},'water',133,{resistance:0}).solute.k;
+ assert.ok(higherSh>65.9);assert.equal(S.predict(S.properties(C.properties(D,'baxter-prismaflex-hf1400',200),'vitamin-b12'),'water',133,.885,{species:'vitamin-b12'}).additionalSoluteResistance_s_m,0);
 });

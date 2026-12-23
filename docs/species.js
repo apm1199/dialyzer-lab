@@ -3,6 +3,7 @@
 const M=typeof module==='undefined'?root.DialyzerModel:require('./model.js');
 const D=typeof module==='undefined'?root.DialyzerDesign:require('./design.js');
 const C=typeof module==='undefined'?root.DialyzerCatalog:require('./catalog-water.js');
+const DATA=typeof module==='undefined'?root.DialyzerSpeciesData:require('./species-data.js');
 const F=1e-6/60,MMHG=133.322387415;
 const source={label:'Baxter PRISMAFLEX HF series, USMP/MG120/14-0004(2), 03/16',url:'https://mea.baxter.com/sites/g/files/ebysai2416/files/2018-11/USMP_MG120_14-0004%283%29_Prismaflex%2BHF%2BSeries%2BSpec%2BSheet_FINAL.pdf',page:3,medium:'saline at 37 °C',netUF:0};
 const diffusionSource={label:'A. Broek, thesis, Chapter 5, Table 1, p.107',url:'https://ris.utwente.nl/ws/portalfiles/portal/279876616/thesis_A_Broek.pdf',temperature_C:37,value_m2_s:1.171e-9,uncertainty_m2_s:.005e-9};
@@ -13,10 +14,12 @@ const solutes={
 const bindingSource={label:'Obeid et al., Clinical Chemistry 2006, PMID 16384893',url:'https://pubmed.ncbi.nlm.nih.gov/16384893/',note:'B12 is carried by haptocorrin and transcobalamin. The transcobalamin-bound fraction is not free B12. No fixed free fraction or blood-clearance correction is inferred from these carrier percentages.'};
 const qNodes=[17,42,67,133];
 function properties(p,id='creatinine'){const d=solutes[id];if(!d)throw Error('Unknown solute.');return {...p,waterDiffusivity:d.diffusivity,dialysateDiffusivity:d.diffusivity,membraneDiffusivity:d.diffusivity};}
-function benchmarks(filterId,id='creatinine'){
+function observations(filterId,id='creatinine'){
  const d=solutes[id],index=['baxter-prismaflex-hf1000','baxter-prismaflex-hf1400'].indexOf(filterId);
- return d&&index>=0?qNodes.map((qd,i)=>({qb:index?200:100,qd,qf:0,k:d.values[index][i],lower:d.values[index][i]*(1-d.tolerance),upper:d.values[index][i]*(1+d.tolerance),uncertaintyKind:'manufacturer-tolerance',role:index?'external-device comparison':'calibration',source})):[];
+ return d&&index>=0?qNodes.map((qd,i)=>({qb:index?200:100,qd,qf:0,k:d.values[index][i],lower:d.values[index][i]*(1-d.tolerance),upper:d.values[index][i]*(1+d.tolerance),uncertaintyKind:'manufacturer-tolerance',role:index?'external-device comparison':'calibration',source})):DATA.observations(filterId,id);
 }
+function benchmarks(filterId,id='creatinine'){return observations(filterId,id).filter(b=>b.qf===0);}
+function dataNote(filterId,id='creatinine'){const all=observations(filterId,id);return all.length&&!all.some(b=>b.qf===0)?'Published '+solutes[id]?.name+' observations found at net UF = '+[...new Set(all.map(b=>b.qf))].join(', ')+' mL/min; excluded from zero-UF comparison. '+all[0].source.label+'.':'';}
 const identified=new Map();
 function calibration(id='creatinine'){
  if(identified.has(id))return identified.get(id);const spec=solutes[id];if(!spec)throw Error('Unknown solute.');
@@ -61,5 +64,5 @@ function predict(input,fluid,qd,cin=.885,{model='fibre',uf=0,species='creatinine
  return {species,qd,qb,qw:qb,netUF:0,koa,kWater:k,kBulk:k,cWaterIn:cin,cWaterOut:cin*(1-k/qb),cBulkOut:cin*(1-k/qb),cDialysateOut:k*cin/qd,removal_mgmin:k*cin,dapp:g.lc/s.rm,additionalSoluteResistance_s_m:rAdd,design:p,conductanceRatio:1,materialDiffusivity:s.material,hydraulicDarcy:g.k,moduleConductance_mL_h_mmHg:g.moduleConductance_mL_h_mmHg,rawDesignClearance:k,rawReferenceClearance:null,extrapolated:qd>133||qd<17,evidenceClass,calibrationSource:source,calibrationRange:{qb:100,qd:[17,133],netUF:0},status:evidenceClass,model:solutes[species].name+' · conservative 1D scalar model · HF1000 calibrated',filtrationFraction:h.forward/(qb*F),filtrationFractionPct:100*h.forward/(qb*F),
  hydraulics:{forward_mLmin:h.forward/F,back_mLmin:h.back/F,net_mLmin:h.net/F,bloodPressureDrop_mmHg:(h.pb[0]-h.pb.at(-1))/MMHG,dialysatePressureDrop_mmHg:(h.pd.at(-1)-h.pd[0])/MMHG,minTMP_mmHg:Math.min(...h.tmp)/MMHG,maxTMP_mmHg:Math.max(...h.tmp)/MMHG,meanTMP_mmHg:h.tmp.reduce((a,b)=>a+b,0)/h.tmp.length/MMHG,peakTMP_mmHg:Math.max(...h.tmp.map(Math.abs))/MMHG,axialReversal:h.axialReversal,fibers:g.nf,massBalanceRelative:s.balance,x_m:Array.from({length:p.cells},(_,i)=>(i+.5)*g.dx),Jv_ms:h.jv,PeBarrier:s.barrierPe,barrierPermeability_ms:s.barrierPermeability,rawCb:s.cb,rawCd:s.cd,waterFraction:h.fwMid,bloodPressureFace_Pa:h.pb,dialysatePressureFace_Pa:h.pd}};
 }
-const api={solutes,properties,benchmarks,calibration,resistance,predict,source,diffusionSource,bindingSource};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DialyzerSpecies=api;
+const api={solutes,properties,observations,benchmarks,dataNote,calibration,resistance,predict,source,diffusionSource,bindingSource};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DialyzerSpecies=api;
 })(typeof window==='undefined'?globalThis:window);
