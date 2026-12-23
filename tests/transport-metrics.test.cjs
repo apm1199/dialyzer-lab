@@ -13,3 +13,18 @@ test('module hydraulic conductance uses the cylindrical permeance and actual inn
  const planar=D.geometry(D.defaults);
  assert.ok(Math.abs(T.fromResult(D.predict({},'water',0)).moduleConductance_mL_h_mmHg-D.defaults.Lp*planar.area*(planar.ro-planar.ri)/planar.lc)<1e-9);
 });
+
+test('local resistance decomposition reconstructs the raw barrier for water and blood',()=>{
+ for(const fluid of ['water','blood']){
+  const r=D.predict(D.designDefaults,fluid,100),b=T.resistanceBreakdown(r,fluid);
+  assert.ok(b.reconstructionResidual_s_m<1e-8);
+  assert.ok(Math.abs(b.totalLocalBarrier_s_m.mean-(b.feedFilm_s_m.mean+b.intrinsicMembrane_s_m+b.additional_s_m+b.dialysateFilm_s_m))<1e-8);
+ }
+ assert.equal(T.resistanceBreakdown(D.predict({},'water',0)),null);
+});
+test('B12 zero added resistance retains membrane and both films, and dialysate Sherwood changes clearance',()=>{
+ const S=require('../docs/species'),C=require('../docs/catalog-water');
+ const p=S.properties(C.properties(D,'baxter-prismaflex-hf1000',100),'vitamin-b12'),r=S.predict(p,'water',133,.885,{species:'vitamin-b12'}),b=T.resistanceBreakdown(r);
+ assert.equal(b.additional_s_m,0);assert.ok(b.feedFilm_s_m.mean>1e5);assert.ok(b.dialysateFilm_s_m>8e4);assert.ok(b.intrinsicMembrane_s_m>2.6e5);
+ const changed=S.predict({...p,ShDialysate:9.85},'water',133,.885,{species:'vitamin-b12'});assert.ok(changed.kWater>r.kWater);assert.ok(T.resistanceBreakdown(changed).dialysateFilm_s_m<b.dialysateFilm_s_m);
+});

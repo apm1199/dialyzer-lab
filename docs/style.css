@@ -368,3 +368,45 @@ header .collaboratorLogo > span:first-child { position: absolute; top: -1px; lef
  header .collaboratorLogo > span:first-child { left: 12px; top: -3px; }
 }
 @media (max-width:600px) { .threeMetrics { grid-template-columns: 1fr; } }
+
+/* Searchable native menus and a compact graph toolbar. */
+.searchSelect { position: relative; min-width: 0; }
+.searchSelect > input[type=search] { margin-top: 7px; padding: 8px 11px; min-height: 38px; font-size: 11px; font-weight: 400; }
+.searchSelect > select { margin-top: 6px; }
+.searchResults { position: absolute; z-index: 20; top: 43px; left: 0; right: 0; max-height: 260px; overflow-y: auto; margin: 0; padding: 5px; list-style: none; background: white; border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 12px 30px #123b5a20; }
+.searchResults li { padding: 10px 9px; font-size: 11px; font-weight: 400; cursor: pointer; border-radius: 4px; }
+.searchResults li:hover, .searchResults li[aria-selected=true] { background: var(--mint); }
+.searchStatus { display: block; font-size: 10px; font-weight: 400; color: var(--muted); line-height: 1.4; margin-top: 5px; }
+.searchStatus:empty { display: none; }
+.soluteSummary > summary { font-size: 11px; }
+.soluteSummary .filterSummary { margin-top: 10px; }
+.soluteSummary .filterSummary div { flex-wrap: wrap; }
+.soluteSummary .filterSummary dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.soluteSummary .filterSummary dd { margin-left: auto; }
+.customFilterInputs { margin: 20px 0; padding: 16px; background: var(--mint); border-radius: 8px; }
+.customFilterInputs h3 { font-size: 13px; margin-bottom: 10px; }
+.controls label .fieldTitle { display: block; font-size: 12px; font-weight: 650; color: var(--ink); margin: 0; }
+.mathSymbol { display: inline !important; color: inherit !important; font: inherit !important; white-space: nowrap; }
+.mathSymbol sub { font-size: .75em; line-height: 0; vertical-align: sub; }
+.predictionChartTitle { align-items: flex-start; }
+.predictionChartTitle h3 { flex: 1 1 200px; padding-top: 9px; }
+.chartControls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.chartControls label { display: block; font-size: 10px; }
+.chartControls select { display: block; min-width: 130px; padding: 8px 10px; font-size: 11px; min-height: 38px; }
+.predictionChartTitle > .legend { flex-basis: 100%; text-align: right; }
+.plotSoluteSelectors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.plotSoluteSelectors > label { margin-top: 14px; }
+#soluteComparisonDetails { margin-top: 22px; }
+.resistanceBreakdown { margin-bottom: 20px; }
+@media (max-width:760px) {
+ .chartControls { justify-content: flex-start; margin-left: 0; }
+ .plotSoluteSelectors { grid-template-columns: 1fr; gap: 0; }
+ .searchResults { max-height: 210px; }
+}
+
+.modelDataCharts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; margin-top: 24px; }
+.modelDataCharts > .panel:last-child { grid-column: 1 / -1; }
+.galleryControls { display: grid; grid-template-columns: minmax(0,2fr) minmax(160px,1fr); gap: 12px 24px; }
+.galleryControls > p { grid-column: 1 / -1; }
+.galleryControls > label { margin-top: 0; }
+@media (max-width:900px) { .modelDataCharts, .galleryControls { grid-template-columns: 1fr; } }
